@@ -24,6 +24,7 @@ NeuralNova/
 │   ├── scans.py         # /api/scan endpoints
 │   └── auth.py          # /api/auth endpoints
 ├── notebooks/           # Model training notebooks (Google Colab)
+├── scripts/             # Manual checks (e.g. capture_check.py)
 ├── tests/               # Automated tests (pytest)
 ├── frontend/            # React.js dashboard
 └── data/                # MongoDB data directory
@@ -48,6 +49,26 @@ copy .env.example .env
 ```bat
 pytest -v
 ```
+
+## Live packet capture (Windows)
+
+1. Install Npcap from https://npcap.com (keep the option
+   "Install Npcap in WinPcap API-compatible Mode" ticked).
+2. Open Command Prompt with "Run as administrator", then:
+
+```bat
+cd /d D:\NeuralNova
+venv\Scripts\activate
+python scripts\capture_check.py
+```
+
+The script lists the network interfaces, captures 20 seconds of traffic,
+groups it into flows and shows the model prediction for each flow.
+To choose an interface: `python scripts\capture_check.py "Wi-Fi" 30`.
+
+Flow features are computed exactly like CICFlowMeter, the tool that made the
+CICIDS2017 dataset: `tests/test_features.py` compares all 78 features of every
+flow with the output of the original Java CICFlowMeter code.
 
 ## Run the backend
 
