@@ -1,0 +1,40 @@
+# NeuralNova - Python dependencies (Python 3.12, Windows 10/11)
+# All versions pinned (SDD Section 6: Dependency Security).
+# Install:  pip install -r requirements.txt
+
+# --- Data processing ---
+numpy==2.5.5
+pandas==3.1.2
+joblib==1.6.0
+
+# --- Machine learning (MOD-03) ---
+scikit-learn==1.10.0
+xgboost==3.4.1
+tensorflow==2.22.0
+
+# --- Network capture (MOD-01) ---
+scapy==2.8.0
+pyshark==0.6
+
+# --- Backend API (MOD-06) ---
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+python-multipart==0.0.36
+websockets==17.4
+slowapi==0.1.10
+
+# --- Database (MOD-08) ---
+pymongo==4.20.3
+
+# --- Security / config ---
+python-dotenv==1.2.4
+pyjwt==2.15.1
+bcrypt==5.1.0
+
+# --- External APIs (MOD-04, MOD-05) ---
+requests==2.34.2
+httpx2==2.18.1
+
+# --- Testing ---
+pytest==9.2.0
