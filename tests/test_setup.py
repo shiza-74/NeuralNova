@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parent.parent
 
 REQUIRED_PACKAGES = [
-    "numpy", "pandas", "joblib", "sklearn", "xgboost", "tensorflow",
+    "numpy", "pandas", "joblib", "matplotlib", "sklearn", "xgboost", "tensorflow",
     "scapy", "pyshark", "fastapi", "uvicorn", "pydantic", "python_multipart",
     "websockets", "slowapi", "pymongo", "dotenv", "jwt", "bcrypt",
     "requests", "httpx2",
