@@ -150,6 +150,7 @@ class Detection:
     protocol: int
     packets: int
     flow_start: datetime
+    flow_start_us: int           # exact start in microseconds (MongoDB dates keep only milliseconds)
     probabilities: dict[str, float]
     raw_features: dict[str, float] = field(repr=False)
     latency_ms: float = 0.0      # time spent by the detector for this batch
@@ -248,6 +249,7 @@ class ThreatDetector:
                 source_port=flow.src_port, dest_port=flow.dst_port,
                 protocol=flow.protocol, packets=flow.packet_count,
                 flow_start=datetime.fromtimestamp(flow.start / 1e6, timezone.utc),
+                flow_start_us=int(flow.start),
                 probabilities={c: round(float(v), 4) for c, v in zip(classes, p)},
                 raw_features={n: _json_number(v) for n, v in zip(FEATURE_NAMES, row)},
                 latency_ms=round(latency_ms, 2),

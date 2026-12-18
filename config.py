@@ -14,6 +14,8 @@ load_dotenv(BASE_DIR / ".env")
 # MongoDB (MOD-08)
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "neuralnova_db")
+# Old threats, logs and traffic statistics are deleted automatically after this many days
+DATA_RETENTION_DAYS = int(os.getenv("DATA_RETENTION_DAYS", "90"))
 
 # Authentication (MOD-06)
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
