@@ -24,7 +24,7 @@ NeuralNova/
 │   ├── scans.py         # /api/scan endpoints
 │   └── auth.py          # /api/auth endpoints
 ├── notebooks/           # Model training notebooks (Google Colab)
-├── scripts/             # Manual checks (e.g. capture_check.py)
+├── scripts/             # Manual checks (capture_check.py, monitor_check.py)
 ├── tests/               # Automated tests (pytest)
 ├── frontend/            # React.js dashboard
 └── data/                # MongoDB data directory
@@ -65,6 +65,16 @@ python scripts\capture_check.py
 The script lists the network interfaces, captures 20 seconds of traffic,
 groups it into flows and shows the model prediction for each flow.
 To choose an interface: `python scripts\capture_check.py "Wi-Fi" 30`.
+
+Live threat detection (packets -> flows -> hybrid RF / XGBoost / LSTM decision),
+in the same administrator Command Prompt:
+
+```bat
+python scripts\monitor_check.py
+```
+
+Every flow is shown with its class, confidence, model used and severity, when
+it ends ("final") or after 5 quiet seconds ("early"). Press Ctrl+C to stop early.
 
 Flow features are computed exactly like CICFlowMeter, the tool that made the
 CICIDS2017 dataset: `tests/test_features.py` compares all 78 features of every
