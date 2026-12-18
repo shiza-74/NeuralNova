@@ -230,9 +230,9 @@
     }
   },
   "latency_ms": {
-    "Random Forest": 6.68,
-    "XGBoost": 0.64,
-    "LSTM": 179.11
+    "Random Forest": 6.59,
+    "XGBoost": 0.47,
+    "LSTM": 173.55
   },
   "test_flows": 553608,
   "borderline_flows": 1965

@@ -16,11 +16,18 @@ import pytest
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 import tensorflow as tf  # noqa: E402
+import xgboost as xgb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "models"
 CLASSES = ["Normal", "DoS", "DDoS", "Port Scan", "Brute Force", "Malware"]
 SAMPLES = json.loads((ROOT / "tests" / "fixtures" / "sample_windows.json").read_text())
+
+
+def load_xgboost():
+    model = xgb.XGBClassifier()
+    model.load_model(MODELS / "xgb_model.json")
+    return model
 
 
 @pytest.fixture(scope="module")
@@ -29,13 +36,13 @@ def models():
         "meta": json.loads((MODELS / "model_meta.json").read_text()),
         "scaler": joblib.load(MODELS / "scaler.pkl"),
         "rf": joblib.load(MODELS / "rf_model.pkl"),
-        "xgb": joblib.load(MODELS / "xgb_model.pkl"),
+        "xgb": load_xgboost(),
         "lstm": tf.keras.models.load_model(MODELS / "lstm_model.h5", compile=False),
     }
 
 
 def test_model_files_exist():
-    for name in ["rf_model.pkl", "xgb_model.pkl", "lstm_model.h5", "scaler.pkl", "model_meta.json"]:
+    for name in ["rf_model.pkl", "xgb_model.json", "lstm_model.h5", "scaler.pkl", "model_meta.json"]:
         assert (MODELS / name).is_file(), f"Missing model file: {name}"
 
 
