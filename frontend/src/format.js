@@ -23,11 +23,27 @@ export function formatTime(iso, withDate = false) {
   return `${d.toLocaleDateString([], { day: "2-digit", month: "short" })} ${time}`;
 }
 
-/** "14:05" (24-hour clock, used on chart axes so 1 PM and 1 AM are never mixed up) */
-export function formatMinute(iso) {
+/** "14:05" (24-hour clock, used on chart axes so 1 PM and 1 AM are never mixed up);
+ *  with withDate: "19 Dec 14:05" */
+export function formatMinute(iso, withDate = false) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  return withDate ? `${d.toLocaleDateString([], { day: "2-digit", month: "short" })} ${time}` : time;
+}
+
+/** Minutes are only stored while monitoring runs. Where minutes are missing, a null point is
+ *  put in so the chart shows a break instead of joining 14:29 straight to 20:06. */
+export function withGaps(timeline) {
+  const out = [];
+  let previous = null;
+  for (const point of timeline) {
+    const t = new Date(point.minute).getTime();
+    if (previous !== null && t - previous > 60000) out.push({ minute: null, gap: true });
+    out.push(point);
+    previous = t;
+  }
+  return out;
 }
 
 export function percent(value, digits = 1) {

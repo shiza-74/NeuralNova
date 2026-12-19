@@ -4,7 +4,7 @@ import {
   PointElement, Tooltip,
 } from "chart.js";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
-import { SEVERITIES, SEVERITY_COLORS, THREAT_TYPES, TYPE_COLORS, formatMinute } from "../format.js";
+import { SEVERITIES, SEVERITY_COLORS, THREAT_TYPES, TYPE_COLORS, formatMinute, withGaps } from "../format.js";
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip);
 ChartJS.defaults.color = "#94a3b8";
@@ -13,14 +13,17 @@ ChartJS.defaults.font.family = "Segoe UI, system-ui, sans-serif";
 
 const base = { responsive: true, maintainAspectRatio: false, animation: false };
 
-export function TrafficChart({ timeline }) {
-  const labels = timeline.map((p) => formatMinute(p.minute));
-  const attacks = timeline.map((p) =>
-    Object.entries(p.by_type || {}).reduce((sum, [type, n]) => (type === "Normal" ? sum : sum + n), 0));
+export function TrafficChart({ timeline: raw }) {
+  const timeline = withGaps(raw);
+  const first = raw[0] && new Date(raw[0].minute).toDateString();
+  const manyDays = raw.some((p) => new Date(p.minute).toDateString() !== first);
+  const labels = timeline.map((p) => (p.gap ? "…" : formatMinute(p.minute, manyDays)));
+  const attacks = timeline.map((p) => (p.gap ? null :
+    Object.entries(p.by_type || {}).reduce((sum, [type, n]) => (type === "Normal" ? sum : sum + n), 0)));
   const data = {
     labels,
     datasets: [
-      { label: "Flows per minute", data: timeline.map((p) => p.flows), borderColor: "#14b8a6",
+      { label: "Flows per minute", data: timeline.map((p) => (p.gap ? null : p.flows)), borderColor: "#14b8a6",
         backgroundColor: "rgba(20,184,166,0.15)", fill: true, tension: 0.3, pointRadius: 0, yAxisID: "y" },
       { label: "Attack flows", data: attacks, borderColor: "#dc2626", backgroundColor: "#dc2626",
         tension: 0.3, pointRadius: 2, yAxisID: "y" },

@@ -1,4 +1,4 @@
-import { bytes, endpoint, number, percent, protocolName, formatTime, formatMinute } from "../format.js";
+import { bytes, endpoint, number, percent, protocolName, formatTime, formatMinute, withGaps } from "../format.js";
 import { socketUrl } from "../live.jsx";
 
 test("numbers and percentages", () => {
@@ -26,4 +26,12 @@ test("websocket address follows the page address", () => {
 test("chart times use the 24-hour clock", () => {
   const d = new Date(2026, 11, 19, 13, 5);
   expect(formatMinute(d.toISOString())).toBe("13:05");
+});
+
+test("traffic timeline gets a break where minutes are missing", () => {
+  const t = (m) => new Date(Date.UTC(2026, 11, 19, 14, m)).toISOString();
+  const out = withGaps([{ minute: t(1), flows: 3 }, { minute: t(2), flows: 4 }, { minute: t(30), flows: 5 }]);
+  expect(out.map((p) => (p.gap ? "gap" : p.flows))).toEqual([3, 4, "gap", 5]);
+  expect(withGaps([])).toEqual([]);
+  expect(formatMinute(t(5), true)).toMatch(/Dec/);
 });
