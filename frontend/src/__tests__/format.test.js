@@ -19,8 +19,8 @@ test("network values", () => {
 });
 
 test("websocket address follows the page address", () => {
-  expect(socketUrl("a b", { protocol: "http:", host: "localhost:3000" })).toBe("ws://localhost:3000/ws/alerts?token=a%20b");
-  expect(socketUrl("t", { protocol: "https:", host: "x.org" })).toBe("wss://x.org/ws/alerts?token=t");
+  expect(socketUrl({ protocol: "http:", host: "localhost:3000" })).toBe("ws://localhost:3000/ws/alerts");
+  expect(socketUrl({ protocol: "https:", host: "x.org" })).toBe("wss://x.org/ws/alerts");
 });
 
 test("chart times use the 24-hour clock", () => {

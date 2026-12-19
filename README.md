@@ -125,7 +125,7 @@ Open http://localhost:8000/docs to see and try the API: call
 | GET | /api/scan/files | Latest file scans |
 | GET | /api/scan/urls | Latest URL checks |
 | GET | /api/logs | System events |
-| WS | /ws/alerts?token=... | Real-time alerts |
+| WS | /ws/alerts | Real-time alerts (first message: `{"type": "auth", "token": "<access token>"}`) |
 
 Automatic blocking (FR008): a source IP is blocked in Windows Firewall only for a
 final HIGH/CRITICAL result with at least 90 % confidence. This computer, the router

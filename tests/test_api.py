@@ -7,6 +7,7 @@ rules are only simulated (dry run), so nothing on this computer is blocked.
 Run from the project root (with venv active):
     pytest -v
 """
+import json
 import threading
 import time
 import uuid
@@ -229,7 +230,8 @@ def test_every_endpoint_needs_login(client, method, path):
 
 # ---- monitoring: fake capture -> real models -> MongoDB -> WebSocket ------------------------
 def test_full_monitoring_cycle(client, token, db):
-    with client.websocket_connect(f"/ws/alerts?token={token}") as ws:
+    with client.websocket_connect("/ws/alerts") as ws:
+        ws.send_json({"type": "auth", "token": token})
         assert ws.receive_json()["type"] == "status"
         started = client.post("/api/monitoring/start", headers=auth(token), json={})
         assert started.status_code == 200, started.json()
@@ -296,9 +298,24 @@ def test_models_still_loading(db, token):
         assert c.get("/api/health").json()["data"]["models"] == "loading"
 
 
-def test_websocket_needs_token(client):
+@pytest.mark.parametrize("first", [
+    {"type": "auth", "token": "bad"},
+    {"type": "ping"},
+    "not json",
+])
+def test_websocket_needs_token(client, first):
+    with pytest.raises(WebSocketDisconnect) as closed:
+        with client.websocket_connect("/ws/alerts") as ws:
+            ws.send_text(first if isinstance(first, str) else json.dumps(first))
+            ws.receive_json()
+    assert closed.value.code == 1008
+
+
+def test_websocket_token_not_in_url(client, token):
+    # an old-style URL token alone is not enough: the auth message is required
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect("/ws/alerts?token=bad") as ws:
+        with client.websocket_connect(f"/ws/alerts?token={token}") as ws:
+            ws.send_text("ping")
             ws.receive_json()
 
 

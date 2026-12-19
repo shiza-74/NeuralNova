@@ -10,11 +10,13 @@ GET    /api/stats                  numbers and charts for the dashboard
 GET    /api/blocked-ips            currently blocked IPs
 DELETE /api/blocked-ips/{ip}       remove an IP from the block list
 GET    /api/logs                   system events
-WS     /ws/alerts?token=<access>   real-time alerts (FR008/FR009)
+WS     /ws/alerts                  real-time alerts (FR008/FR009); first message {"type": "auth", "token": <access>}
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
+import json
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
@@ -123,16 +125,34 @@ def logs(limit: int = Query(100, ge=1, le=1000), level: str | None = None, db=De
     return ok(db.get_logs(limit=limit, level=level))
 
 
+WS_AUTH_TIMEOUT_S = 10
+
+
+async def _read_token(websocket: WebSocket) -> str:
+    """The first message must be {"type": "auth", "token": <access token>}."""
+    first = json.loads(await asyncio.wait_for(websocket.receive_text(), WS_AUTH_TIMEOUT_S))
+    if not isinstance(first, dict) or first.get("type") != "auth" or not isinstance(first.get("token"), str):
+        raise ValueError("first message is not an auth message")
+    return first["token"]
+
+
 @ws_router.websocket("/ws/alerts")
-async def alerts_socket(websocket: WebSocket, token: str = ""):
-    """Real-time push (SDD 5.1: WS /ws/alerts, token). Messages: status, alert, ip_blocked, ip_unblocked."""
+async def alerts_socket(websocket: WebSocket):
+    """Real-time push (SDD 5.1: WS /ws/alerts, token). Messages: status, alert, ip_blocked, ip_unblocked.
+
+    The token is sent as the first message and not in the URL, so it never appears in the
+    server's access log or in the browser history.
+    """
+    await websocket.accept()
     try:
-        decode_token(token, "access")
-    except ApiError:
+        decode_token(await _read_token(websocket), "access")
+    except WebSocketDisconnect:
+        return
+    except (ApiError, ValueError, asyncio.TimeoutError):
         await websocket.close(code=1008)          # policy violation: not logged in
         return
     hub = websocket.app.state.alerts
-    await hub.connect(websocket)
+    hub.connect(websocket)
     try:
         await websocket.send_json({"type": "status", "data": websocket.app.state.monitor.status()})
         while True:

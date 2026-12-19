@@ -7,9 +7,10 @@ const LiveContext = createContext(null);
 const MAX_ALERTS = 50;
 const TOAST_SECONDS = 8;
 
-export function socketUrl(token, location = window.location) {
+// The token is not put in the URL (URLs end up in server logs); it is the first message.
+export function socketUrl(location = window.location) {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${location.host}/ws/alerts?token=${encodeURIComponent(token)}`;
+  return `${scheme}://${location.host}/ws/alerts`;
 }
 
 function notifyBrowser(title, body) {
@@ -67,8 +68,9 @@ export function LiveProvider({ children, enabled }) {
 
     const connect = () => {
       if (stopped || !tokens.access) return;
-      socket = new WebSocket(socketUrl(tokens.access));
+      socket = new WebSocket(socketUrl());
       socket.onopen = () => {
+        socket.send(JSON.stringify({ type: "auth", token: tokens.access }));
         setConnected(true);
         delay = 1000;
         pingTimer = setInterval(() => socket.readyState === 1 && socket.send("ping"), 25000);

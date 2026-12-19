@@ -47,8 +47,8 @@ class AlertHub:
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
 
-    async def connect(self, websocket) -> None:
-        await websocket.accept()
+    def connect(self, websocket) -> None:
+        """Adds an accepted, logged-in WebSocket to the list that receives alerts."""
         with self._lock:
             self._clients.add(websocket)
 

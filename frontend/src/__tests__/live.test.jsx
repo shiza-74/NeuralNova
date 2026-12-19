@@ -26,7 +26,8 @@ beforeEach(() => { globalThis.WebSocket = FakeSocket; tokens.save({ access_token
 test("WebSocket messages update status, alerts and toasts", async () => {
   render(<LiveProvider enabled><Show /><Toasts /></LiveProvider>);
   await act(() => new Promise((r) => setTimeout(r, 5)));
-  expect(FakeSocket.last.url).toContain("/ws/alerts?token=tok");
+  expect(FakeSocket.last.url).toMatch(/\/ws\/alerts$/);          // no token in the URL
+  expect(JSON.parse(FakeSocket.last.sent[0])).toEqual({ type: "auth", token: "tok" });
   expect(screen.getByTestId("connected")).toHaveTextContent("true");
 
   act(() => FakeSocket.last.receive({ type: "status", data: { running: true } }));
