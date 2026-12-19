@@ -171,3 +171,25 @@ def test_interface_selector_lists_interfaces():
 
 def test_module_constants():
     assert capture.ETH_MIN_FRAME == 60
+
+
+def test_capture_buffer_is_enlarged_on_linux_only():
+    import socket as so
+
+    class LinuxSock:                      # scapy L2ListenSocket keeps the real socket in .ins
+        def __init__(self):
+            self.ins = so.socket(so.AF_INET, so.SOCK_DGRAM)
+
+    s = LinuxSock()
+    try:
+        before = s.ins.getsockopt(so.SOL_SOCKET, so.SO_RCVBUF)
+        assert capture.enlarge_buffer(s, 4 * 1024 * 1024) is True
+        assert s.ins.getsockopt(so.SOL_SOCKET, so.SO_RCVBUF) > before
+    finally:
+        s.ins.close()
+
+    class PcapSock:                       # Windows/Npcap: .ins is a pcap handle, not a socket
+        ins = object()
+
+    assert capture.enlarge_buffer(PcapSock()) is False
+    assert capture.enlarge_buffer(object()) is False

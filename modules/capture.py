@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import socket
 import struct
 import threading
 import time
@@ -36,6 +37,7 @@ DLT_LOOP = 108        # OpenBSD loopback
 DLT_LINUX_SLL = 113   # Linux "any" interface
 DLT_IPV4 = 228        # raw IPv4
 
+CAPTURE_BUFFER_BYTES = 32 * 1024 * 1024   # kernel buffer for bursts (an nmap scan sends ~2000 packets at once)
 ETH_MIN_FRAME = 60    # minimum Ethernet frame on the wire (without the 4-byte FCS)
 
 
@@ -219,6 +221,25 @@ class CaptureError(RuntimeError):
     """Packet capture could not start (no permission, Npcap missing, bad interface)."""
 
 
+def enlarge_buffer(sock, size: int = CAPTURE_BUFFER_BYTES) -> bool:
+    """On Linux the capture socket's default buffer (~200 KB) overflows during a burst and the
+    kernel silently drops packets: a 1000-port scan arrived as ~400 of ~2000 packets. Npcap
+    (Windows) has its own 1 MB driver buffer, so there the socket has no setsockopt and nothing
+    is changed. Returns True when the buffer was enlarged."""
+    raw = getattr(sock, "ins", None)
+    if raw is None or not hasattr(raw, "setsockopt"):
+        return False
+    for option in (getattr(socket, "SO_RCVBUFFORCE", None), socket.SO_RCVBUF):
+        if option is None:
+            continue
+        try:
+            raw.setsockopt(socket.SOL_SOCKET, option, size)
+            return True
+        except OSError:          # SO_RCVBUFFORCE needs root; SO_RCVBUF is capped by rmem_max
+            continue
+    return False
+
+
 class PacketSniffer:
     """Captures packets in a background thread and puts PacketInfo objects in a PacketQueue.
 
@@ -275,7 +296,9 @@ class PacketSniffer:
             raise CaptureError("No packet capture library found. On Windows install Npcap.")
         iface = self.interface or conf.iface
         try:
-            return conf.L2listen(iface=iface, promisc=True)
+            sock = conf.L2listen(iface=iface, promisc=True)
+            enlarge_buffer(sock)
+            return sock
         except PermissionError as exc:
             raise CaptureError("Permission denied: run the backend as administrator (root).") from exc
         except OSError as exc:
