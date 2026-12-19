@@ -26,7 +26,10 @@ NeuralNova/
 ├── notebooks/           # Model training notebooks (Google Colab)
 ├── scripts/             # Manual checks (capture, monitor, database, firewall, scan checks)
 ├── tests/               # Automated tests (pytest)
-├── frontend/            # React.js dashboard
+├── frontend/            # React.js dashboard (MOD-07)
+│   ├── src/pages/       # Overview, Threats, Malware Scanner, Phishing Checker, Blocked IPs, Logs
+│   ├── src/components/  # Layout, charts (Chart.js), badges, toasts
+│   └── src/App.jsx
 └── data/                # MongoDB data directory
 ```
 
@@ -161,3 +164,26 @@ Model results on websites never seen in training (`reports/phishing_results.json
 Limitation: on a different dataset (PhiUSIIL 2024) the model reaches only F1 0.68, so URL-only
 detection does not transfer well between data collections. Retrain with
 `python scripts\train_phishing.py` (downloads the data, about 15 minutes).
+
+## Dashboard (Step 9)
+
+React 18 + Chart.js + Axios (SDD 3.7). It refreshes every 5 seconds and gets real-time
+alerts over the WebSocket; HIGH and CRITICAL threats pop up as a toast and, if allowed,
+as a Windows notification.
+
+Build it once (needs Node.js 20+), then the backend serves it:
+
+```bat
+cd frontend
+npm install
+npm run build
+cd ..
+uvicorn main:app
+```
+
+Open http://localhost:8000 and log in with the admin account (`create_admin.py`).
+
+While changing the dashboard code, run the development server instead (backend running
+in another window): `cd frontend` then `npm run dev`, and open http://localhost:3000.
+
+Dashboard tests: `cd frontend` then `npm test`.

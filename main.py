@@ -2,7 +2,8 @@
 
 Run (Command Prompt "Run as administrator", needed for packet capture and IP blocking):
     uvicorn main:app
-Then open http://localhost:8000/docs
+Then open http://localhost:8000 (dashboard, after "npm run build" in frontend/) or
+http://localhost:8000/docs (API)
 
 At start-up the backend connects to MongoDB and loads the AI models in the
 background (10-30 seconds); /api/health shows when everything is ready.
@@ -12,11 +13,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -31,8 +34,11 @@ from routers.common import ApiError, error_body, limiter, ok
 log = logging.getLogger("neuralnova")
 
 
+DASHBOARD_DIR = config.BASE_DIR / "frontend" / "dist"
+
+
 def create_app(db: Database | None = None, monitor_factory=None, load_models: bool = True,
-               malware_scanner=None, phishing_detector=None) -> FastAPI:
+               malware_scanner=None, phishing_detector=None, dashboard_dir: Path | None = DASHBOARD_DIR) -> FastAPI:
     """Build the application. Tests pass their own database, monitoring service and scanners."""
 
     @asynccontextmanager
@@ -117,6 +123,11 @@ def create_app(db: Database | None = None, monitor_factory=None, load_models: bo
     app.include_router(monitoring.router)
     app.include_router(monitoring.ws_router)
     app.include_router(scans.router)
+
+    # The built React dashboard (cd frontend && npm run build) is served on the same address:
+    # http://localhost:8000/ . Mounted last, so /api, /ws and /docs keep working.
+    if dashboard_dir is not None and (Path(dashboard_dir) / "index.html").exists():
+        app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
     return app
 
 
