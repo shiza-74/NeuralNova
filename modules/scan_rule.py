@@ -29,6 +29,17 @@ PORTSCAN_REPEAT_S = 60          # the same source -> destination is reported aga
 MAX_TRACKED_PAIRS = 10_000      # memory guard during floods
 RULE_NAME = "Rule"
 PORT_SCAN = "Port Scan"
+DOS = "DoS"
+
+# Flood rule (DoS). A flood is many connection requests to ONE computer on a few ports in a
+# short time (a port scan is the opposite: many different ports, a few packets each). The AI
+# models detect the CICIDS2017 DoS tools, but a plain flood from another tool may not match
+# the training flows, so this rule catches it as well. Unlike a port scan, a flood is HIGH,
+# so a sure result is auto-blocked (FR008).
+FLOOD_WINDOW_S = 5              # look at the last 5 seconds
+FLOOD_MIN_CONNECTIONS = 250    # connection requests (SYN) to one computer in that time
+FLOOD_MAX_PORTS = 3            # on at most this many ports (more ports = a scan, not a flood)
+FLOOD_REPEAT_S = 30            # the same source -> destination is reported again after 30 s
 
 
 class PortScanRule:
@@ -98,5 +109,82 @@ class PortScanRule:
                 "Seconds": round(seconds, 2),
                 "Lowest port": min(ports),
                 "Highest port": max(ports),
+            },
+        )
+
+
+class FloodRule:
+    """DoS flood: one source sends many connection requests (TCP SYN) to one computer on a
+    few ports within a short window. Returns a DoS Detection (HIGH, so it is auto-blocked).
+
+    Feed every captured packet to add(); it returns a Detection when a flood is seen.
+    """
+
+    def __init__(self, window_s: float = FLOOD_WINDOW_S, min_connections: int = FLOOD_MIN_CONNECTIONS,
+                 max_ports: int = FLOOD_MAX_PORTS, repeat_s: float = FLOOD_REPEAT_S,
+                 max_pairs: int = MAX_TRACKED_PAIRS):
+        self.window_us = int(window_s * 1_000_000)
+        self.min_connections = min_connections
+        self.max_ports = max_ports
+        self.repeat_us = int(repeat_s * 1_000_000)
+        self.max_pairs = max_pairs
+        self._syns: OrderedDict[tuple[str, str], deque] = OrderedDict()
+        self._reported: dict[tuple[str, str], int] = {}
+        self.syn_packets = 0
+
+    def add(self, p: PacketInfo) -> Detection | None:
+        if p.protocol != 6 or not p.has(SYN) or p.has(ACK):
+            return None                          # only the first packet of a TCP connection
+        self.syn_packets += 1
+        pair = (p.src_ip, p.dst_ip)
+        probes = self._syns.get(pair)
+        if probes is None:
+            if len(self._syns) >= self.max_pairs:
+                old, _ = self._syns.popitem(last=False)
+                self._reported.pop(old, None)
+            probes = self._syns[pair] = deque()
+        else:
+            self._syns.move_to_end(pair)
+        probes.append((p.timestamp_us, p.dst_port))
+        while probes and p.timestamp_us - probes[0][0] > self.window_us:
+            probes.popleft()
+
+        if len(probes) < self.min_connections:
+            return None
+        ports = {port for _, port in probes}
+        if len(ports) > self.max_ports:          # many ports = a scan, left to PortScanRule
+            return None
+        last = self._reported.get(pair)
+        if last is not None and p.timestamp_us - last < self.repeat_us:
+            return None
+        self._reported[pair] = p.timestamp_us
+        return self._detection(p, probes, ports)
+
+    def _detection(self, p: PacketInfo, probes: deque, ports: set[int]) -> Detection:
+        first_us = probes[0][0]
+        seconds = max((p.timestamp_us - first_us) / 1_000_000, 1e-6)
+        rate = len(probes) / seconds
+        confidence = 1.0
+        return Detection(
+            timestamp=datetime.now(timezone.utc),
+            threat_type=DOS,
+            confidence=confidence,
+            model_used=RULE_NAME,
+            severity=severity_for(DOS, confidence),         # HIGH -> auto-blocked (FR008)
+            suspicious=False,
+            final=True,
+            flow_id=f"flood-{p.src_ip}-{p.dst_ip}-{first_us}",
+            source_ip=p.src_ip, dest_ip=p.dst_ip,
+            source_port=None, dest_port=(min(ports) if len(ports) == 1 else None), protocol=6,
+            packets=len(probes),
+            flow_start=datetime.fromtimestamp(first_us / 1e6, timezone.utc),
+            flow_start_us=first_us,
+            probabilities={DOS: 1.0},
+            raw_features={
+                "Rule": f"{self.min_connections}+ connections in {self.window_us // 1_000_000} s",
+                "Connection requests (SYN)": len(probes),
+                "Connections per second": round(rate, 1),
+                "Target port(s)": ", ".join(str(x) for x in sorted(ports)),
+                "Seconds": round(seconds, 2),
             },
         )

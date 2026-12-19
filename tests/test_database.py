@@ -220,7 +220,7 @@ def test_detection_engine_saves_to_mongodb(db, model_bundle):
                                           TCP(sport=port, dport=45000, flags="RA", window=0)),
                                     int((t + 0.00005) * 1e6)))
         t += 0.0003
-    engine = DetectionEngine(ThreatDetector(model_bundle), on_detections=db.save_detections, scan_rule=None)
+    engine = DetectionEngine(ThreatDetector(model_bundle), on_detections=db.save_detections, rules=[])
     engine.process_packets(packets)
     stats = db.get_stats()
     assert stats["threats_by_type"]["Port Scan"] == 100

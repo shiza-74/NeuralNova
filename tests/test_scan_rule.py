@@ -1,12 +1,14 @@
-"""Tests of the rule-based Port Scan check (modules/scan_rule.py).
+"""Tests of the rule-based checks (modules/scan_rule.py): PortScanRule and FloodRule.
 
-The case it exists for: a firewall drops the probes, so every probe is one SYN with
-no answer. MOD-02 (like CICFlowMeter) drops such 1-packet flows, so the models never
-see the scan; the rule must.
+The case they exist for: attacks the AI models cannot see. A firewall drops the probes, so
+every probe is one SYN with no answer, and MOD-02 (like CICFlowMeter) drops such 1-packet
+flows; and a plain flood may not match the CICIDS2017 training flows.
 """
 from modules.detector import DetectionEngine
 from modules.features import ACK, FIN, SYN, PacketInfo
-from modules.scan_rule import PORTSCAN_MIN_PORTS, PortScanRule
+from modules.scan_rule import (
+    FLOOD_MIN_CONNECTIONS, PORTSCAN_MIN_PORTS, FloodRule, PortScanRule,
+)
 
 ATTACKER, VICTIM = "192.168.1.7", "192.168.1.10"
 
@@ -82,4 +84,59 @@ def test_engine_reports_a_scan_the_models_never_see():
     detections = engine.process_packets(packets)
     assert engine.flows_classified == 0                                  # 1-packet flows are dropped
     assert [(d.threat_type, d.model_used) for d in detections] == [("Port Scan", "Rule")]
-    assert DetectionEngine(NoModels(), scan_rule=None).process_packets(packets) == []
+    assert DetectionEngine(NoModels(), rules=[]).process_packets(packets) == []
+
+
+# ---- FloodRule (DoS) ----------------------------------------------------------------------
+def flood(n, port=80, over_s=2.0, src=ATTACKER, dst=VICTIM):
+    """n connection requests to one port, spread over over_s seconds."""
+    step = over_s / n
+    return [syn(i * step, port, src=src, dst=dst, sport=40000 + (i % 5000)) for i in range(n)]
+
+
+def test_flood_on_one_port_is_reported_as_dos_high():
+    rule = FloodRule()
+    hits = run(rule, flood(FLOOD_MIN_CONNECTIONS, port=80, over_s=2.0))
+    assert len(hits) == 1
+    d = hits[0]
+    assert (d.threat_type, d.model_used, d.severity) == ("DoS", "Rule", "HIGH")
+    assert d.source_ip == ATTACKER and d.dest_ip == VICTIM and d.dest_port == 80
+    assert d.confidence == 1.0 and d.final and not d.suspicious
+    assert d.raw_features["Connection requests (SYN)"] >= FLOOD_MIN_CONNECTIONS
+    assert d.raw_features["Target port(s)"] == "80"
+    assert d.probabilities == {"DoS": 1.0}
+
+
+def test_flood_on_a_couple_of_ports_still_counts():
+    rule = FloodRule()
+    pkts = [syn(i * 0.004, 80 if i % 2 else 443) for i in range(FLOOD_MIN_CONNECTIONS + 20)]
+    hits = run(rule, pkts)
+    assert len(hits) == 1 and hits[0].threat_type == "DoS"
+    assert hits[0].raw_features["Target port(s)"] == "80, 443"
+
+
+def test_a_port_scan_is_not_a_flood():
+    # many ports, one packet each: FloodRule must ignore it (PortScanRule handles scans)
+    rule = FloodRule()
+    assert run(rule, [syn(i * 0.004, 1000 + i) for i in range(FLOOD_MIN_CONNECTIONS + 50)]) == []
+
+
+def test_slow_connections_are_not_a_flood():
+    # enough connections but spread over 30 s: never MIN inside the 5 s window
+    rule = FloodRule()
+    assert run(rule, flood(FLOOD_MIN_CONNECTIONS, port=80, over_s=30.0)) == []
+
+
+def test_flood_reported_again_after_the_repeat_time():
+    rule = FloodRule()
+    pkts = flood(FLOOD_MIN_CONNECTIONS, port=80, over_s=2.0)
+    pkts += [syn(40 + i * 0.004, 80) for i in range(FLOOD_MIN_CONNECTIONS)]   # a second burst, >30 s later
+    hits = run(rule, pkts)
+    assert len(hits) == 2 and hits[0].flow_id != hits[1].flow_id
+
+
+def test_scan_and_flood_rules_separate_in_the_engine():
+    # a flood to one port -> DoS only (not a Port Scan)
+    engine = DetectionEngine(NoModels())
+    hits = engine.process_packets(flood(FLOOD_MIN_CONNECTIONS, port=80, over_s=2.0))
+    assert [(d.threat_type, d.model_used) for d in hits] == [("DoS", "Rule")]

@@ -23,7 +23,10 @@ export function ThreatDetails({ id, onClose }) {
   }, [onClose]);
 
   const probs = Object.entries(threat?.probabilities || {}).sort((a, b) => b[1] - a[1]);
-  const rule = threat?.model_used === "Rule";        // rule-based port scan check (no single flow)
+  const rule = threat?.model_used === "Rule";        // rule-based check (port scan or flood), not one flow
+  const ruleText = threat?.threat_type === "DoS"
+    ? "Rule: a flood of connection requests to one computer in a short time"
+    : "Rule: connection requests to many ports of one computer in a short time";
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-label="Threat details" onClick={(e) => e.stopPropagation()}>
@@ -42,7 +45,7 @@ export function ThreatDetails({ id, onClose }) {
               <dt>Destination</dt><dd className="mono">{endpoint(threat.dest_ip, threat.dest_port)}</dd>
               <dt>Protocol</dt><dd>{protocolName(threat.protocol)} · {number(threat.packets)} {rule ? "connection requests" : "packets"}</dd>
               <dt>Confidence</dt><dd>{percent(threat.confidence)} ({threat.model_used})</dd>
-              <dt>Result</dt><dd>{rule ? "Rule: connection requests to many ports of one computer in a short time"
+              <dt>Result</dt><dd>{rule ? ruleText
                 : threat.final ? "Final (flow finished)" : "Early check (flow still open)"}
                 {threat.suspicious ? " · suspicious" : ""}</dd>
               <dt>Action</dt><dd>{ACTION_LABELS[threat.action_taken] || threat.action_taken}</dd>

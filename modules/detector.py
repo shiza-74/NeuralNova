@@ -280,7 +280,7 @@ class DetectionEngine:
                  on_detections: Callable[[list[Detection]], None] | None = None,
                  early_check_idle_us: int | None = EARLY_CHECK_IDLE_US,
                  check_interval_s: float = 1.0, clock: Callable[[], float] = time.time,
-                 scan_rule="default"):
+                 rules="default"):
         self.detector = detector
         self.queue = packet_queue
         self.on_detections = on_detections
@@ -288,10 +288,10 @@ class DetectionEngine:
         self.check_interval_s = check_interval_s
         self.clock = clock
         self.aggregator = FlowAggregator()
-        if scan_rule == "default":               # rule for scans the models cannot see (modules/scan_rule.py)
-            from modules.scan_rule import PortScanRule
-            scan_rule = PortScanRule()
-        self.scan_rule = scan_rule
+        if rules == "default":                   # rules for attacks the models cannot see (modules/scan_rule.py)
+            from modules.scan_rule import FloodRule, PortScanRule
+            rules = [PortScanRule(), FloodRule()]
+        self.rules = list(rules) if rules else []
         self._rule_hits: list[Detection] = []
         self.packets_processed = 0
         self.flows_classified = 0
@@ -306,8 +306,8 @@ class DetectionEngine:
         for p in packets:
             finished += self.aggregator.add_packet(p)
             self.packets_processed += 1
-            if self.scan_rule is not None:
-                hit = self.scan_rule.add(p)
+            for rule in self.rules:
+                hit = rule.add(p)
                 if hit is not None:
                     self._rule_hits.append(hit)
         return finished

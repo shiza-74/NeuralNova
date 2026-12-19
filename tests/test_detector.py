@@ -198,7 +198,7 @@ def test_port_scan_is_detected_end_to_end(bundle):
         specs.append((t + 0.00005, victim, attacker, port, 45000, "RA", 0, []))
         t += 0.0003
     # models only (the port scan rule is tested in tests/test_scan_rule.py)
-    detections = DetectionEngine(ThreatDetector(bundle), scan_rule=None).process_packets(scapy_packets(specs))
+    detections = DetectionEngine(ThreatDetector(bundle), rules=[]).process_packets(scapy_packets(specs))
     assert len(detections) == 200
     assert {d.threat_type for d in detections} == {"Port Scan"}
     assert {d.source_ip for d in detections} == {attacker}
