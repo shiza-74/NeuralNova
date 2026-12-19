@@ -61,7 +61,7 @@ function MonitoringControl({ status, onChange }) {
         <div className="mini-stats">
           <span>Interface <b>{status.interface}</b></span>
           <span>Since <b>{formatTime(status.started_at)}</b></span>
-          <span>Packets <b>{number(status.packets_captured)}</b></span>
+          <span>Packets captured <b>{number(status.packets_captured)}</b></span>
           <span>Dropped <b>{number(status.packets_dropped)}</b></span>
           <span>Flows checked <b>{number(status.flows_classified)}</b></span>
           <span>Open flows <b>{number(status.open_flows)}</b></span>
@@ -116,8 +116,12 @@ export default function Overview() {
 
       <div className="stats-row">
         <Stat label="Threats detected" value={number(data?.total_threats)} tone={data?.total_threats ? "bad" : undefined} />
-        <Stat label="Flows analysed" value={number(data?.total_flows)} />
-        <Stat label="Packets" value={number(data?.total_packets)} />
+        {/* Flows are counted when they finish (connection closed or 120 s, as in CICFlowMeter),
+            so while monitoring runs the live numbers are shown underneath. */}
+        <Stat label="Flows analysed" value={number(data?.total_flows)}
+          hint={current?.running ? `+${number(current.open_flows)} open now (counted when they end)` : "finished flows"} />
+        <Stat label="Packets" value={number(data?.total_packets)}
+          hint={current?.running ? `live: ${number(current.packets_captured)} captured this session` : "in finished flows"} />
         <Stat label="Suspicious flows" value={number(data?.suspicious_flows)} hint="model unsure (< 50%)" />
         <Stat label="IPs blocked" value={number(data?.blocked_ips_active)} tone={data?.blocked_ips_active ? "warn" : undefined} />
       </div>
