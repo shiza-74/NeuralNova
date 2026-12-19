@@ -26,6 +26,7 @@ from modules.database import Database, DatabaseError
 from modules.detector import Detection
 from modules.features import FEATURE_NAMES
 from modules.firewall import Firewall, is_special_address
+from modules import monitor as monitor_module
 from modules.monitor import MonitoringService
 from routers.common import limiter
 
@@ -101,7 +102,10 @@ def db():
 
 
 @pytest.fixture(scope="module")
-def client(db):
+def client(db, model_bundle):
+    # The real background loading runs, but returns the models already loaded for the tests
+    mp = pytest.MonkeyPatch()
+    mp.setattr(monitor_module, "ModelBundle", lambda *args, **kwargs: model_bundle)
     app = create_app(db=db, monitor_factory=make_monitor)
     with TestClient(app) as c:
         deadline = time.time() + 120
@@ -109,6 +113,7 @@ def client(db):
             time.sleep(0.2)
         assert app.state.monitor.models_status == "ready"
         yield c
+    mp.undo()
 
 
 @pytest.fixture(autouse=True)

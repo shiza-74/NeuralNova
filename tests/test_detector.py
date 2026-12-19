@@ -132,8 +132,8 @@ def test_severity(threat, confidence, expected):
 # 2. Real models
 # ---------------------------------------------------------------------------------------------
 @pytest.fixture(scope="module")
-def bundle():
-    return ModelBundle()
+def bundle(model_bundle):
+    return model_bundle
 
 
 @pytest.mark.parametrize("sample", SAMPLES["windows"], ids=[w["label"] for w in SAMPLES["windows"]])

@@ -18,7 +18,7 @@ from scapy.all import IP, TCP, Ether
 import config
 from modules.capture import PacketParser
 from modules.database import Database, DatabaseError, default_action
-from modules.detector import Detection, DetectionEngine, ModelBundle, ThreatDetector
+from modules.detector import Detection, DetectionEngine, ThreatDetector
 from modules.features import FEATURE_NAMES
 
 
@@ -201,7 +201,7 @@ def test_block_and_unblock_ip(db):
 
 
 # ---- whole chain: packets -> detection -> MongoDB --------------------------------------------
-def test_detection_engine_saves_to_mongodb(db):
+def test_detection_engine_saves_to_mongodb(db, model_bundle):
     parser = PacketParser()
     attacker, victim = "205.174.165.73", "192.168.10.50"
     packets, t = [], 1000.0
@@ -213,7 +213,7 @@ def test_detection_engine_saves_to_mongodb(db):
                                           TCP(sport=port, dport=45000, flags="RA", window=0)),
                                     int((t + 0.00005) * 1e6)))
         t += 0.0003
-    engine = DetectionEngine(ThreatDetector(ModelBundle()), on_detections=db.save_detections)
+    engine = DetectionEngine(ThreatDetector(model_bundle), on_detections=db.save_detections)
     engine.process_packets(packets)
     stats = db.get_stats()
     assert stats["threats_by_type"]["Port Scan"] == 100

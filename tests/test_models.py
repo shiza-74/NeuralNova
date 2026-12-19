@@ -31,14 +31,20 @@ def load_xgboost():
 
 
 @pytest.fixture(scope="module")
-def models():
+def models(model_bundle):
+    """The models exactly as the backend loads them (modules/detector.py ModelBundle)."""
     return {
         "meta": json.loads((MODELS / "model_meta.json").read_text()),
-        "scaler": joblib.load(MODELS / "scaler.pkl"),
-        "rf": joblib.load(MODELS / "rf_model.pkl"),
-        "xgb": load_xgboost(),
-        "lstm": tf.keras.models.load_model(MODELS / "lstm_model.h5", compile=False),
+        "scaler": model_bundle.normalizer.scaler,
+        "rf": model_bundle.rf,
+        "xgb": model_bundle.xgb,
+        "lstm": model_bundle.lstm,
     }
+
+
+def test_xgboost_json_loads_on_its_own():
+    """xgb_model.json must load without the rest of the project (it failed as a pickle on Windows)."""
+    assert load_xgboost().n_classes_ == 6
 
 
 def test_model_files_exist():
