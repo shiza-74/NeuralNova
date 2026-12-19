@@ -4,7 +4,7 @@ The dashboard's own tests (React components) run with:  cd frontend  then  npm t
 """
 from fastapi.testclient import TestClient
 
-from main import create_app
+from main import create_app, is_asset_path
 from modules.monitor import MonitoringService
 
 
@@ -45,3 +45,10 @@ def test_without_a_build_only_the_api_runs(tmp_path):
     with make_client(tmp_path / "missing") as c:
         assert c.get("/").status_code == 404
         assert c.get("/api/health").status_code == 200
+
+
+def test_asset_paths_on_windows_and_linux():
+    assert is_asset_path("assets/index-abc.js")
+    assert is_asset_path("assets\\index-abc.js")          # Windows separator (found on the laptop)
+    assert not is_asset_path("index.html")
+    assert not is_asset_path("favicon.svg")

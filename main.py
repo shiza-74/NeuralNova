@@ -37,15 +37,21 @@ log = logging.getLogger("neuralnova")
 DASHBOARD_DIR = config.BASE_DIR / "frontend" / "dist"
 
 
+def is_asset_path(path: str) -> bool:
+    """True for files in dist/assets. Starlette gives the path with the separator of the
+    operating system: "assets\\index.js" on Windows, "assets/index.js" on Linux."""
+    return path.replace("\\", "/").startswith("assets/")
+
+
 class DashboardFiles(StaticFiles):
     """Serves frontend/dist. index.html is never cached, so after a new build the browser
     asks for the new assets/index-<hash>.js and not the old one (which would be 404)."""
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
-        if response.media_type == "text/html":
+        if response.media_type == "text/html" or path.endswith(".html"):
             response.headers["Cache-Control"] = "no-cache"
-        elif path.startswith("assets/") and response.status_code == 200:
+        elif is_asset_path(path) and response.status_code == 200:
             # file names contain a hash of their content, so they never change
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
