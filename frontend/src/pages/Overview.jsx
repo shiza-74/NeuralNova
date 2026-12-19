@@ -91,13 +91,19 @@ function RecentAlerts({ alerts }) {
 }
 
 export default function Overview() {
-  const { status, setStatus, alerts } = useLive();
+  const { status, setStatus, alerts, connected } = useLive();
   const [hours, setHours] = useState(24);
   const stats = usePolling(() => api.stats(hours), [hours]);
   const data = stats.data;
 
-  // /api/stats also contains the monitoring status: keep the top bar up to date
-  useEffect(() => { if (data?.monitoring) setStatus(data.monitoring); }, [data, setStatus]);
+  // /api/stats also contains the monitoring status: keep the top bar up to date. While
+  // monitoring runs, the WebSocket pushes newer counters every second, so those are kept.
+  useEffect(() => {
+    if (!data?.monitoring) return;
+    if (connected && data.monitoring.running && status?.running) return;
+    setStatus(data.monitoring);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, setStatus]);
   const current = status || data?.monitoring;
 
   return (

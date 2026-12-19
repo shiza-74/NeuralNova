@@ -18,13 +18,19 @@ export function TrafficChart({ timeline: raw }) {
   const first = raw[0] && new Date(raw[0].minute).toDateString();
   const manyDays = raw.some((p) => new Date(p.minute).toDateString() !== first);
   const labels = timeline.map((p) => (p.gap ? "…" : formatMinute(p.minute, manyDays)));
+  // a minute with a break on both sides has no line, so it is drawn as a dot
+  const alone = (ctx) => {
+    const i = ctx.dataIndex;
+    return (i === 0 || timeline[i - 1].gap) && (i === timeline.length - 1 || timeline[i + 1].gap) ? 3 : 0;
+  };
   const attacks = timeline.map((p) => (p.gap ? null :
     Object.entries(p.by_type || {}).reduce((sum, [type, n]) => (type === "Normal" ? sum : sum + n), 0)));
   const data = {
     labels,
     datasets: [
       { label: "Flows per minute", data: timeline.map((p) => (p.gap ? null : p.flows)), borderColor: "#14b8a6",
-        backgroundColor: "rgba(20,184,166,0.15)", fill: true, tension: 0.3, pointRadius: 0, yAxisID: "y" },
+        backgroundColor: "rgba(20,184,166,0.15)", fill: true, tension: 0.3, pointRadius: alone,
+        pointBackgroundColor: "#14b8a6", yAxisID: "y" },
       { label: "Attack flows", data: attacks, borderColor: "#dc2626", backgroundColor: "#dc2626",
         tension: 0.3, pointRadius: 2, yAxisID: "y" },
     ],

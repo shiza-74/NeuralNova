@@ -239,6 +239,9 @@ def test_full_monitoring_cycle(client, token, db):
         assert ws.receive_json() == {"type": "status", "data": started.json()["data"]}
 
         alert = ws.receive_json()                       # early check after 0.3 s of silence
+        while alert["type"] == "status":                # live counters pushed every second
+            assert alert["data"]["running"] is True
+            alert = ws.receive_json()
         assert alert["type"] == "alert"
         a = alert["data"]
         assert (a["threat_type"], a["source_ip"], a["severity"]) == ("Port Scan", ATTACKER, "MEDIUM")
@@ -246,6 +249,10 @@ def test_full_monitoring_cycle(client, token, db):
 
         status = client.get("/api/monitoring/status", headers=auth(token)).json()["data"]
         assert status["packets_processed"] == 200
+        tick = ws.receive_json()                        # the 1-second live push
+        while tick["type"] != "status":
+            tick = ws.receive_json()
+        assert tick["data"]["running"] is True and tick["data"]["packets_processed"] == 200
         stopped = client.post("/api/monitoring/stop", headers=auth(token)).json()["data"]
         assert stopped["running"] is False
 

@@ -90,6 +90,9 @@ def alert_payload(d: Detection, threat_id: str | None, action: str, count: int =
     }
 
 
+STATUS_PUSH_S = 1.0     # live counters are pushed to the dashboards every second while running
+
+
 class MonitoringService:
     """One instance per backend. Thread-safe start/stop."""
 
@@ -113,6 +116,7 @@ class MonitoringService:
         self.threats_detected = 0
         self.ips_blocked = 0
         self._last_alert: dict[tuple[str, str], tuple[float, int]] = {}
+        self._ticker_stop: threading.Event | None = None
 
     # ---- models ----------------------------------------------------------------------------
     def load_models_in_background(self) -> threading.Thread:
@@ -127,6 +131,7 @@ class MonitoringService:
                 log.exception("Could not load models")
             finally:
                 self.models_loading = False
+                self.alerts.publish({"type": "status", "data": self.status()})   # "Start" can be used now
 
         thread = threading.Thread(target=load, name="ModelLoader", daemon=True)
         thread.start()
@@ -175,6 +180,7 @@ class MonitoringService:
             self.started_at = datetime.now(timezone.utc)
             self.threats_detected = self.ips_blocked = 0
             self._last_alert.clear()
+            self._start_ticker()
         self.db.log_event("monitoring_started", f"Monitoring started on {iface.description}",
                           interface=iface.description, ip=iface.ip)
         status = self.status()
@@ -186,6 +192,9 @@ class MonitoringService:
             if self._engine is None:
                 return self.status()
             sniffer, engine = self._sniffer, self._engine
+            if self._ticker_stop is not None:
+                self._ticker_stop.set()
+                self._ticker_stop = None
             sniffer.stop()
             engine.stop()                 # classifies the flows that are still open
             packets = engine.packets_processed
@@ -198,6 +207,18 @@ class MonitoringService:
         status = self.status()
         self.alerts.publish({"type": "status", "data": status})
         return status
+
+    def _start_ticker(self) -> None:
+        """Pushes the live counters (packets, open flows, ...) to the dashboards every second."""
+        stop = threading.Event()
+        self._ticker_stop = stop
+
+        def tick():
+            while not stop.wait(STATUS_PUSH_S):
+                if self.alerts.client_count:
+                    self.alerts.publish({"type": "status", "data": self.status()})
+
+        threading.Thread(target=tick, name="StatusTicker", daemon=True).start()
 
     def status(self) -> dict:
         engine, sniffer, queue = self._engine, self._sniffer, self._queue
