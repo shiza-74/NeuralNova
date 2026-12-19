@@ -53,7 +53,7 @@ export default function PhishingChecker() {
               <dl className="details">
                 <dt>Checked by</dt><dd>{SOURCES[result.source] || result.source}</dd>
                 {result.details?.domain && (<><dt>Domain</dt><dd className="mono">{result.details.domain}</dd></>)}
-                {result.details?.note && (<><dt>Note</dt><dd>{result.details.note}</dd></>)}
+                {result.details?.note && result.details.note !== (SOURCES[result.source] || result.source) && (<><dt>Note</dt><dd>{result.details.note}</dd></>)}
               </dl>
               {result.details?.signals?.length > 0 && (
                 <>
