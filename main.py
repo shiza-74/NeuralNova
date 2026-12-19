@@ -37,6 +37,20 @@ log = logging.getLogger("neuralnova")
 DASHBOARD_DIR = config.BASE_DIR / "frontend" / "dist"
 
 
+class DashboardFiles(StaticFiles):
+    """Serves frontend/dist. index.html is never cached, so after a new build the browser
+    asks for the new assets/index-<hash>.js and not the old one (which would be 404)."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.media_type == "text/html":
+            response.headers["Cache-Control"] = "no-cache"
+        elif path.startswith("assets/") and response.status_code == 200:
+            # file names contain a hash of their content, so they never change
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def create_app(db: Database | None = None, monitor_factory=None, load_models: bool = True,
                malware_scanner=None, phishing_detector=None, dashboard_dir: Path | None = DASHBOARD_DIR) -> FastAPI:
     """Build the application. Tests pass their own database, monitoring service and scanners."""
@@ -127,7 +141,7 @@ def create_app(db: Database | None = None, monitor_factory=None, load_models: bo
     # The built React dashboard (cd frontend && npm run build) is served on the same address:
     # http://localhost:8000/ . Mounted last, so /api, /ws and /docs keep working.
     if dashboard_dir is not None and (Path(dashboard_dir) / "index.html").exists():
-        app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
+        app.mount("/", DashboardFiles(directory=dashboard_dir, html=True), name="dashboard")
     return app
 
 

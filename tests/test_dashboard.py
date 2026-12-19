@@ -30,6 +30,10 @@ def test_dashboard_is_served_next_to_the_api(tmp_path):
     with make_client(tmp_path) as c:
         assert "NeuralNova dashboard" in c.get("/").text
         assert c.get("/assets/app.js").status_code == 200
+        # a new build must reach the browser: index.html is checked again every time
+        assert c.get("/").headers["cache-control"] == "no-cache"
+        assert c.get("/index.html").headers["cache-control"] == "no-cache"
+        assert "immutable" in c.get("/assets/app.js").headers["cache-control"]
         assert c.get("/api/health").json()["status"] == "ok"            # the API still answers
         assert c.get("/docs").status_code == 200
         missing = c.get("/api/does-not-exist")
