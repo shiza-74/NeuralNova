@@ -174,6 +174,16 @@ def test_login_and_tokens(client):
     assert client.post("/api/auth/refresh", json={"refresh_token": data["access_token"]}).status_code == 401
 
 
+
+def test_failed_login_is_logged_without_password(client, db):
+    assert login(client, "a-wrong-password-999").status_code == 401
+    entry = db.system_logs.find_one({"event": "login_failed"}, sort=[("timestamp", -1)])
+    assert entry is not None and entry["level"] == "WARNING"
+    assert "admin" in entry["message"]
+    assert "a-wrong-password-999" not in str(entry)
+    assert login(client).status_code == 200
+    assert db.system_logs.find_one({"event": "login"}, sort=[("timestamp", -1)]) is not None
+
 @pytest.mark.parametrize("headers, code", [
     ({}, "NOT_AUTHENTICATED"),
     ({"Authorization": "Bearer not-a-token"}, "INVALID_TOKEN"),

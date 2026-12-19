@@ -87,13 +87,18 @@ def login(request: Request, body: LoginRequest):
     _check_configured()
     # bcrypt is checked even for a wrong username, so both take the same time
     valid_password = password_matches(body.password)
+    db = request.app.state.db
+    client_ip = request.client.host if request.client else None
     if body.username != config.ADMIN_USERNAME or not valid_password:
+        if db is not None and request.app.state.db_ready:
+            # the password is never logged; the username is cut short
+            db.log_event("login_failed", f"Failed login for '{body.username[:32]}'", level="WARNING",
+                         client=client_ip)
         raise ApiError(401, "INVALID_CREDENTIALS", "Wrong username or password.")
     access, access_seconds = create_token(body.username, "access")
     refresh, _ = create_token(body.username, "refresh")
-    db = request.app.state.db
     if db is not None and request.app.state.db_ready:
-        db.log_event("login", f"{body.username} logged in", client=request.client.host if request.client else None)
+        db.log_event("login", f"{body.username} logged in", client=client_ip)
     return ok({"access_token": access, "refresh_token": refresh, "token_type": "bearer",
                "expires_in": access_seconds, "username": body.username})
 
