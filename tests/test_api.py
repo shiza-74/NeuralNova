@@ -257,15 +257,20 @@ def test_full_monitoring_cycle(client, token, db):
         assert stopped["running"] is False
 
     threats = client.get("/api/threats?page_size=500", headers=auth(token)).json()["data"]
-    assert threats["total"] == 100
+    # 100 flows classified by the models + 1 result of the port scan rule (100 ports in < 10 s)
+    assert threats["total"] == 101
     assert {t["threat_type"] for t in threats["items"]} == {"Port Scan"}
     assert all(t["final"] for t in threats["items"])           # early results were made final on stop
-    one = client.get(f"/api/threats/{threats['items'][0]['id']}", headers=auth(token)).json()["data"]
+    by_model = [t for t in threats["items"] if t["model_used"] != "Rule"]
+    rule = [t for t in threats["items"] if t["model_used"] == "Rule"]
+    assert len(by_model) == 100 and len(rule) == 1 and rule[0]["source_ip"] == ATTACKER
+    one = client.get(f"/api/threats/{by_model[0]['id']}", headers=auth(token)).json()["data"]
     assert list(one["raw_features"]) == FEATURE_NAMES
 
     stats = client.get("/api/stats", headers=auth(token)).json()["data"]
-    assert stats["threats_by_type"]["Port Scan"] == 100 and stats["total_flows"] == 100
-    assert stats["top_source_ips"][0] == {"ip": ATTACKER, "count": 100}
+    # the rule result is a threat, but not a flow: the traffic counts stay at 100
+    assert stats["threats_by_type"]["Port Scan"] == 101 and stats["total_flows"] == 100
+    assert stats["top_source_ips"][0] == {"ip": ATTACKER, "count": 101}
     events = [e["event"] for e in client.get("/api/logs", headers=auth(token)).json()["data"]]
     assert "monitoring_started" in events and "monitoring_stopped" in events
     assert db.get_blocked_ips() == []

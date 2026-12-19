@@ -279,7 +279,8 @@ class DetectionEngine:
     def __init__(self, detector: ThreatDetector, packet_queue=None,
                  on_detections: Callable[[list[Detection]], None] | None = None,
                  early_check_idle_us: int | None = EARLY_CHECK_IDLE_US,
-                 check_interval_s: float = 1.0, clock: Callable[[], float] = time.time):
+                 check_interval_s: float = 1.0, clock: Callable[[], float] = time.time,
+                 scan_rule="default"):
         self.detector = detector
         self.queue = packet_queue
         self.on_detections = on_detections
@@ -287,6 +288,11 @@ class DetectionEngine:
         self.check_interval_s = check_interval_s
         self.clock = clock
         self.aggregator = FlowAggregator()
+        if scan_rule == "default":               # rule for scans the models cannot see (modules/scan_rule.py)
+            from modules.scan_rule import PortScanRule
+            scan_rule = PortScanRule()
+        self.scan_rule = scan_rule
+        self._rule_hits: list[Detection] = []
         self.packets_processed = 0
         self.flows_classified = 0
         self.error: Exception | None = None
@@ -300,6 +306,10 @@ class DetectionEngine:
         for p in packets:
             finished += self.aggregator.add_packet(p)
             self.packets_processed += 1
+            if self.scan_rule is not None:
+                hit = self.scan_rule.add(p)
+                if hit is not None:
+                    self._rule_hits.append(hit)
         return finished
 
     def _housekeeping(self, now_us: int) -> tuple[list[Flow], list[Flow]]:
@@ -322,6 +332,8 @@ class DetectionEngine:
 
     def _classify(self, finished: list[Flow], early: list[Flow]) -> list[Detection]:
         detections = self.detector.detect(finished, final=True) + self.detector.detect(early, final=False)
+        detections += self._rule_hits
+        self._rule_hits = []
         self.flows_classified += len(finished)
         if detections and self.on_detections:
             self.on_detections(detections)
@@ -345,7 +357,7 @@ class DetectionEngine:
                 finished = []
                 next_check = p.timestamp_us + interval_us
             finished += self._add_packets([p])
-        if finished:
+        if finished or self._rule_hits:
             results += self._classify(finished, [])
         if flush:
             results += self._classify(self.aggregator.flush(), [])
@@ -389,7 +401,7 @@ class DetectionEngine:
                     expired, early = self._housekeeping(int(self.clock() * 1_000_000))
                     finished += expired
                     next_check = self.clock() + self.check_interval_s
-                if finished or early:
+                if finished or early or self._rule_hits:
                     self._classify(finished, early)
             except Exception as exc:  # noqa: BLE001 - keep monitoring alive (NFR004)
                 self.error = exc

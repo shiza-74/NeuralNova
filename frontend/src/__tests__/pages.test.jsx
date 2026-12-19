@@ -105,3 +105,20 @@ test("toasts appear and can be closed", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByText("CRITICAL: DDoS detected")).not.toBeInTheDocument();
 });
+
+test("a rule result shows the IP only and the rule details", async () => {
+  api.threats.mockResolvedValue({ total: 1, page: 1, page_size: 25, items: [{
+    id: "r1", timestamp: "2026-12-19T09:00:00+00:00", threat_type: "Port Scan", severity: "MEDIUM", confidence: 1,
+    model_used: "Rule", source_ip: "192.168.1.7", source_port: null, dest_ip: "192.168.1.10", dest_port: null,
+    protocol: 6, action_taken: "logged_only", final: true, suspicious: false }] });
+  api.threat.mockResolvedValue({ id: "r1", threat_type: "Port Scan", severity: "MEDIUM", confidence: 1,
+    model_used: "Rule", source_ip: "192.168.1.7", source_port: null, dest_ip: "192.168.1.10", dest_port: null,
+    protocol: 6, packets: 30, final: true, probabilities: { "Port Scan": 1 },
+    raw_features: { "Different ports": 20, "Connection requests (SYN)": 30 } });
+  withProviders(<Threats />);
+  const row = await screen.findByText("192.168.1.7");                  // no ":0" or ":null"
+  await userEvent.click(row);
+  expect(await screen.findByText("Rule result")).toBeInTheDocument();
+  expect(screen.getByText("Show the rule details")).toBeInTheDocument();
+  expect(screen.getByText(/30 connection requests/)).toBeInTheDocument();
+});

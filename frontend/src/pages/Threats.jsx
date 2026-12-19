@@ -23,6 +23,7 @@ export function ThreatDetails({ id, onClose }) {
   }, [onClose]);
 
   const probs = Object.entries(threat?.probabilities || {}).sort((a, b) => b[1] - a[1]);
+  const rule = threat?.model_used === "Rule";        // rule-based port scan check (no single flow)
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-label="Threat details" onClick={(e) => e.stopPropagation()}>
@@ -39,14 +40,15 @@ export function ThreatDetails({ id, onClose }) {
               <dt>Time</dt><dd>{formatTime(threat.timestamp, true)}</dd>
               <dt>Source</dt><dd className="mono">{endpoint(threat.source_ip, threat.source_port)}</dd>
               <dt>Destination</dt><dd className="mono">{endpoint(threat.dest_ip, threat.dest_port)}</dd>
-              <dt>Protocol</dt><dd>{protocolName(threat.protocol)} · {number(threat.packets)} packets</dd>
+              <dt>Protocol</dt><dd>{protocolName(threat.protocol)} · {number(threat.packets)} {rule ? "connection requests" : "packets"}</dd>
               <dt>Confidence</dt><dd>{percent(threat.confidence)} ({threat.model_used})</dd>
-              <dt>Result</dt><dd>{threat.final ? "Final (flow finished)" : "Early check (flow still open)"}
+              <dt>Result</dt><dd>{rule ? "Rule: connection requests to many ports of one computer in a short time"
+                : threat.final ? "Final (flow finished)" : "Early check (flow still open)"}
                 {threat.suspicious ? " · suspicious" : ""}</dd>
               <dt>Action</dt><dd>{ACTION_LABELS[threat.action_taken] || threat.action_taken}</dd>
               <dt>Flow ID</dt><dd className="mono small">{threat.flow_id}</dd>
             </dl>
-            <h3>Model probabilities</h3>
+            <h3>{rule ? "Rule result" : "Model probabilities"}</h3>
             <div className="prob-list">
               {probs.map(([cls, p]) => (
                 <div key={cls} className="prob">
@@ -59,7 +61,7 @@ export function ThreatDetails({ id, onClose }) {
             {threat.raw_features && (
               <>
                 <button className="btn btn-ghost btn-small" onClick={() => setShowFeatures((v) => !v)}>
-                  {showFeatures ? "Hide" : "Show"} the {Object.keys(threat.raw_features).length} flow features
+                  {showFeatures ? "Hide" : "Show"} {rule ? "the rule details" : `the ${Object.keys(threat.raw_features).length} flow features`}
                 </button>
                 {showFeatures && (
                   <table className="table compact features">

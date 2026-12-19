@@ -16,6 +16,7 @@ NeuralNova/
 │   ├── capture.py       # MOD-01: Packet capture
 │   ├── features.py      # MOD-02: Feature extraction
 │   ├── detector.py      # MOD-03: AI detection engine
+│   ├── scan_rule.py     # Rule-based port scan check (scans the models cannot see)
 │   ├── malware.py       # MOD-04: VirusTotal integration
 │   ├── phishing.py      # MOD-05: PhishTank + NLP
 │   └── database.py      # MOD-08: MongoDB operations
@@ -126,6 +127,12 @@ Open http://localhost:8000/docs to see and try the API: call
 | GET | /api/scan/urls | Latest URL checks |
 | GET | /api/logs | System events |
 | WS | /ws/alerts | Real-time alerts (first message: `{"type": "auth", "token": "<access token>"}`) |
+
+Port scans behind a firewall: when a firewall drops the probes (Windows Firewall does by
+default), every probe is a single unanswered SYN. Like CICFlowMeter, MOD-02 only reports flows
+with 2 or more packets, so the AI models never see such a scan. `modules/scan_rule.py` adds a
+rule for it: one source sending connection requests to 20 or more different ports of one
+computer within 10 seconds is reported as "Port Scan" with model "Rule" (MEDIUM, logged).
 
 Automatic blocking (FR008): a source IP is blocked in Windows Firewall only for a
 final HIGH/CRITICAL result with at least 90 % confidence. This computer, the router

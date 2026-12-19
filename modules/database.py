@@ -217,7 +217,8 @@ class Database:
                 found = {(doc["flow_id"], doc["flow_start_us"]): str(doc["_id"]) for doc in
                          self.threats.find({"$or": keys}, {"flow_id": 1, "flow_start_us": 1})}
                 ids = [found[(k["flow_id"], k["flow_start_us"])] for k in keys]
-            self._count_traffic(d for d in detections if d.final)
+            # a rule result (modules/scan_rule.py) is not a flow, so it is not counted as traffic
+            self._count_traffic(d for d in detections if d.final and d.model_used != "Rule")
         except PyMongoError as exc:
             raise DatabaseError(f"Could not save detections: {exc}") from exc
         return {"saved": len(stored), "ids": ids}
