@@ -43,6 +43,10 @@ ACTIONS = ["alert_sent", "ip_blocked", "logged_only"]
 
 
 # Newest first; _id breaks ties between documents saved in the same millisecond
+# Malicious / Clean / Suspicious are the SDD verdicts. Unknown = VirusTotal has never seen the file
+# (not uploaded); Pending = uploaded, VirusTotal still scanning. Only final verdicts are used as cache.
+FINAL_SCAN_VERDICTS = ("Malicious", "Suspicious", "Clean")
+SCAN_VERDICTS = FINAL_SCAN_VERDICTS + ("Unknown", "Pending")
 NEWEST_FIRST = [("timestamp", DESCENDING), ("_id", DESCENDING)]
 
 
@@ -306,12 +310,19 @@ class Database:
     # ---- scans (MOD-04) -----------------------------------------------------------------
     def save_scan(self, file_name: str, sha256: str, verdict: str, engine_hits: int,
                   total_engines: int, vt_report_url: str, **extra) -> str:
-        if verdict not in ("Malicious", "Clean", "Suspicious"):
-            raise ValueError("verdict must be Malicious, Clean or Suspicious")
+        if verdict not in SCAN_VERDICTS:
+            raise ValueError("verdict must be one of " + ", ".join(SCAN_VERDICTS))
         doc = {"timestamp": utc_now(), "file_name": file_name, "sha256": sha256.lower(),
                "verdict": verdict, "engine_hits": int(engine_hits), "total_engines": int(total_engines),
                "vt_report_url": vt_report_url, **extra}
         return str(self.scans.insert_one(doc).inserted_id)
+
+    def find_recent_scan(self, sha256: str, days: int) -> dict | None:
+        """Newest scan of this file with a final verdict, not older than `days` (cache, SDD 3.4)."""
+        since = utc_now() - timedelta(days=days)
+        query = {"sha256": sha256.lower(), "verdict": {"$in": list(FINAL_SCAN_VERDICTS)},
+                 "source": {"$ne": "Cache"}, "timestamp": {"$gte": since}}
+        return self.scans.find_one(query, sort=NEWEST_FIRST)
 
     def get_scans(self, limit: int = 50) -> list[dict]:
         return [clean(d) for d in self.scans.find().sort(NEWEST_FIRST).limit(limit)]

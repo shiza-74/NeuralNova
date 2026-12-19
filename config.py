@@ -42,7 +42,7 @@ PHISHTANK_API_KEY = os.getenv("PHISHTANK_API_KEY", "")
 # Frontend origins allowed by CORS
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 
-# Trained model files (rf_model.pkl, lstm_model.h5, xgb_model.pkl, scaler.pkl)
+# Trained model files (rf_model.pkl, xgb_model.json, lstm_model.h5, scaler.pkl, phishing_model.joblib)
 MODELS_DIR = BASE_DIR / os.getenv("MODELS_DIR", "models")
 
 APP_NAME = "NeuralNova"

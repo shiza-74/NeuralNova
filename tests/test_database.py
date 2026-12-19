@@ -17,7 +17,7 @@ from scapy.all import IP, TCP, Ether
 
 import config
 from modules.capture import PacketParser
-from modules.database import Database, DatabaseError, default_action
+from modules.database import Database, DatabaseError, default_action, to_object_id, utc_now
 from modules.detector import Detection, DetectionEngine, ThreatDetector
 from modules.features import FEATURE_NAMES
 
@@ -173,7 +173,14 @@ def test_scans_urls_and_logs(db):
     scan_id = db.save_scan("test.exe", "AB" * 32, "Malicious", 52, 70, "https://www.virustotal.com/gui/file/x")
     assert db.get_scans()[0]["id"] == scan_id and db.get_scans()[0]["sha256"] == "ab" * 32
     with pytest.raises(ValueError):
-        db.save_scan("a", "b", "Unknown", 0, 0, "")
+        db.save_scan("a", "b", "Maybe", 0, 0, "")
+    # cache: only a final verdict of the same file is returned
+    assert db.find_recent_scan("ab" * 32, 7)["verdict"] == "Malicious"
+    db.save_scan("new.exe", "cd" * 32, "Unknown", 0, 0, "")
+    assert db.find_recent_scan("cd" * 32, 7) is None
+    db.scans.update_one({"_id": to_object_id(scan_id)},
+                        {"$set": {"timestamp": utc_now() - timedelta(days=8)}})
+    assert db.find_recent_scan("ab" * 32, 7) is None
     db.save_url_check("http://example.com", "Safe", 0.93, "NLP_Fallback")
     assert db.get_url_checks()[0]["verdict"] == "Safe"
     with pytest.raises(ValueError):

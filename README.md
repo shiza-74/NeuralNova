@@ -24,7 +24,7 @@ NeuralNova/
 │   ├── scans.py         # /api/scan endpoints
 │   └── auth.py          # /api/auth endpoints
 ├── notebooks/           # Model training notebooks (Google Colab)
-├── scripts/             # Manual checks (capture_check.py, monitor_check.py)
+├── scripts/             # Manual checks (capture, monitor, database, firewall, scan checks)
 ├── tests/               # Automated tests (pytest)
 ├── frontend/            # React.js dashboard
 └── data/                # MongoDB data directory
@@ -117,6 +117,10 @@ Open http://localhost:8000/docs to see and try the API: call
 | GET | /api/stats | Dashboard numbers and charts |
 | GET | /api/blocked-ips | Blocked IPs |
 | DELETE | /api/blocked-ips/{ip} | Unblock an IP |
+| POST | /api/scan/file | Malware scan of a file through VirusTotal (FR006) |
+| POST | /api/scan/url | Phishing check of a URL (FR007) |
+| GET | /api/scan/files | Latest file scans |
+| GET | /api/scan/urls | Latest URL checks |
 | GET | /api/logs | System events |
 | WS | /ws/alerts?token=... | Real-time alerts |
 
@@ -127,3 +131,33 @@ and the IPs in `PROTECTED_IPS` (.env) are never blocked. Check it (as administra
 ```bat
 python scripts\firewall_check.py
 ```
+
+## Malware and phishing scans (Step 8)
+
+**Files (MOD-04).** The file is hashed (SHA-256, MD5) and looked up in VirusTotal API v3.
+Verdict: Malicious (3 or more antivirus engines), Suspicious (1-2 engines, or any "suspicious"),
+Clean (none). A file VirusTotal has never seen is answered "Unknown"; it is uploaded only when
+`upload_unknown` is ticked, because uploaded files become visible to VirusTotal's partners.
+Results are cached in MongoDB for 7 days. Max 32 MB; only common file types are accepted.
+
+Get a free key at https://www.virustotal.com/gui/my-apikey (4 requests/minute, 500/day) and put
+it in `.env` as `VIRUSTOTAL_API_KEY=...`. Then check it:
+
+```bat
+python scripts\scan_check.py
+```
+
+**URLs (MOD-05).** Order: PhishTank (only if `PHISHTANK_API_KEY` is set; PhishTank no longer
+gives new keys), then an allowlist of official domains of well-known services, then the NLP model:
+Logistic Regression on TF-IDF character (1-6) and word (1-2) n-grams of the URL.
+
+Model results on websites never seen in training (`reports/phishing_results.json`):
+
+| | Accuracy | Precision | Recall | F1 | ROC-AUC |
+|---|---|---|---|---|---|
+| NLP model alone | 0.965 | 0.909 | 0.911 | 0.910 | 0.985 |
+| Allowlist + NLP model (the detector) | 0.973 | 0.948 | 0.911 | 0.929 | - |
+
+Limitation: on a different dataset (PhiUSIIL 2024) the model reaches only F1 0.68, so URL-only
+detection does not transfer well between data collections. Retrain with
+`python scripts\train_phishing.py` (downloads the data, about 15 minutes).

@@ -22,15 +22,18 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import config
 from modules.database import Database, DatabaseError
+from modules.malware import MalwareScanner
 from modules.monitor import AlertHub, MonitoringService
+from modules.phishing import PhishingDetector
 from routers import auth, monitoring, scans
 from routers.common import ApiError, error_body, limiter, ok
 
 log = logging.getLogger("neuralnova")
 
 
-def create_app(db: Database | None = None, monitor_factory=None, load_models: bool = True) -> FastAPI:
-    """Build the application. Tests pass their own database and monitoring service."""
+def create_app(db: Database | None = None, monitor_factory=None, load_models: bool = True,
+               malware_scanner=None, phishing_detector=None) -> FastAPI:
+    """Build the application. Tests pass their own database, monitoring service and scanners."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -45,6 +48,8 @@ def create_app(db: Database | None = None, monitor_factory=None, load_models: bo
         app.state.alerts = AlertHub()
         app.state.alerts.bind_loop(asyncio.get_running_loop())
         app.state.monitor = (monitor_factory or MonitoringService)(database, app.state.alerts)
+        app.state.malware_scanner = malware_scanner or MalwareScanner(database)
+        app.state.phishing_detector = phishing_detector or PhishingDetector()
         if load_models:
             app.state.monitor.load_models_in_background()
         if app.state.db_ready:
@@ -104,7 +109,9 @@ def create_app(db: Database | None = None, monitor_factory=None, load_models: bo
         return ok({"app": config.APP_NAME, "version": config.APP_VERSION,
                    "database": "connected" if request.app.state.db_ready else "unavailable",
                    "models": monitor.models_status if monitor else "loading",
-                   "monitoring": monitor.running if monitor else False})
+                   "monitoring": monitor.running if monitor else False,
+                   "virustotal_key": bool(config.VIRUSTOTAL_API_KEY),
+                   "phishtank_key": bool(config.PHISHTANK_API_KEY)})
 
     app.include_router(auth.router)
     app.include_router(monitoring.router)

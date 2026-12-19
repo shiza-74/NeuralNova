@@ -1,0 +1,254 @@
+{
+  "model": "Logistic Regression (SGD, log loss) on TF-IDF char 1-6 + word 1-2 grams",
+  "settings": {
+    "lexical_features": false,
+    "alpha": 1e-08,
+    "threshold": 0.4,
+    "validation_f1": 0.926811
+  },
+  "test": {
+    "accuracy": 0.965296,
+    "precision": 0.909011,
+    "recall": 0.910836,
+    "f1": 0.909922,
+    "roc_auc": 0.984959,
+    "samples": 106125,
+    "confusion_matrix": [
+      [
+        83840,
+        1862
+      ],
+      [
+        1821,
+        18602
+      ]
+    ]
+  },
+  "validation_trials": [
+    {
+      "lexical_features": false,
+      "alpha": 2e-07,
+      "threshold": 0.4,
+      "validation_f1": 0.923624
+    },
+    {
+      "lexical_features": false,
+      "alpha": 5e-08,
+      "threshold": 0.4,
+      "validation_f1": 0.925742
+    },
+    {
+      "lexical_features": false,
+      "alpha": 2e-08,
+      "threshold": 0.45,
+      "validation_f1": 0.926036
+    },
+    {
+      "lexical_features": false,
+      "alpha": 1e-08,
+      "threshold": 0.4,
+      "validation_f1": 0.926811
+    },
+    {
+      "lexical_features": true,
+      "alpha": 2e-07,
+      "threshold": 0.4,
+      "validation_f1": 0.922497
+    },
+    {
+      "lexical_features": true,
+      "alpha": 5e-08,
+      "threshold": 0.6,
+      "validation_f1": 0.92326
+    },
+    {
+      "lexical_features": true,
+      "alpha": 2e-08,
+      "threshold": 0.7,
+      "validation_f1": 0.918587
+    },
+    {
+      "lexical_features": true,
+      "alpha": 1e-08,
+      "threshold": 0.4,
+      "validation_f1": 0.895832
+    }
+  ],
+  "test_with_allowlist": {
+    "accuracy": 0.973314,
+    "precision": 0.948498,
+    "recall": 0.910787,
+    "f1": 0.92926,
+    "roc_auc": 0.991721,
+    "samples": 106125,
+    "confusion_matrix": [
+      [
+        84692,
+        1010
+      ],
+      [
+        1822,
+        18601
+      ]
+    ],
+    "urls_on_allowlist": 19028
+  },
+  "external_phiusiil": {
+    "accuracy": 0.763432,
+    "precision": 0.784873,
+    "recall": 0.597288,
+    "f1": 0.678351,
+    "roc_auc": 0.8383,
+    "samples": 231489,
+    "confusion_matrix": [
+      [
+        118979,
+        15828
+      ],
+      [
+        38935,
+        57747
+      ]
+    ]
+  },
+  "sanity_check": [
+    {
+      "url": "https://www.google.com/search?q=network+security",
+      "expected": "Safe",
+      "phishing_probability": 0.0,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://github.com/shiza-74/NeuralNova",
+      "expected": "Safe",
+      "phishing_probability": 0.0029,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://www.iub.edu.pk/",
+      "expected": "Safe",
+      "phishing_probability": 0.009,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Intrusion_detection_system",
+      "expected": "Safe",
+      "phishing_probability": 0.0,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "expected": "Safe",
+      "phishing_probability": 0.3332,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://stackoverflow.com/questions/tagged/python",
+      "expected": "Safe",
+      "phishing_probability": 0.0003,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://www.daraz.pk/products/wireless-mouse-i123456.html",
+      "expected": "Safe",
+      "phishing_probability": 0.0027,
+      "correct": true,
+      "allowlisted": true
+    },
+    {
+      "url": "https://outlook.office.com/mail/inbox",
+      "expected": "Safe",
+      "phishing_probability": 1.0,
+      "correct": false,
+      "allowlisted": true
+    },
+    {
+      "url": "http://paypal.com.account-verify-login.xyz/signin/",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    },
+    {
+      "url": "http://192.168.12.45/secure/bank/login.php",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    },
+    {
+      "url": "https://appleid.apple.com-unlock-account.support/verify",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    },
+    {
+      "url": "http://secure-login-microsoft365.web.app/office/auth",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    },
+    {
+      "url": "http://meezan-bank-online-verify.com/update/account",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    },
+    {
+      "url": "https://metamask-wallet-restore.godaddysites.com/",
+      "expected": "Phishing",
+      "phishing_probability": 0.208,
+      "correct": false,
+      "allowlisted": false
+    },
+    {
+      "url": "http://bit.ly-secure.verify-acc0unt.info/login?user=",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    },
+    {
+      "url": "http://www.netflix-billing-update.co/payment/confirm.html",
+      "expected": "Phishing",
+      "phishing_probability": 1.0,
+      "correct": true,
+      "allowlisted": false
+    }
+  ],
+  "data": {
+    "loaded": 549346,
+    "valid": 543320,
+    "conflicting_removed": 6,
+    "used": 495593,
+    "phishing": 103170,
+    "safe": 392423,
+    "train": 389468,
+    "test": 106125,
+    "dataset": "Phishing Site URLs (Kaggle: taruntiwarihp/phishing-site-urls)",
+    "split": "by website (registered domain): 80% train / 20% test, seed 42; 15% of train used as validation for choosing settings"
+  },
+  "features": {
+    "char_ngrams": [
+      1,
+      6
+    ],
+    "char_hash": 1048576,
+    "word_ngrams": [
+      1,
+      2
+    ],
+    "word_hash": 524288,
+    "lexical": []
+  },
+  "training_seconds": 764
+}
