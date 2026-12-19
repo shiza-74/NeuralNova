@@ -82,8 +82,48 @@ flow with the output of the original Java CICFlowMeter code.
 
 ## Run the backend
 
+1. Create the administrator login (once). It asks for a username and password
+   and saves them (password only as a bcrypt hash) in `.env`:
+
 ```bat
-uvicorn main:app --reload
+python scripts\create_admin.py
 ```
 
-Open http://localhost:8000/docs to see the API.
+2. Start MongoDB (it runs as a Windows service after installation) and check it:
+
+```bat
+python scripts\db_check.py
+```
+
+3. Start the backend in a Command Prompt opened with "Run as administrator"
+   (needed for packet capture and for blocking IPs in Windows Firewall):
+
+```bat
+uvicorn main:app
+```
+
+Open http://localhost:8000/docs to see and try the API: call
+`POST /api/auth/login`, copy the `access_token`, click "Authorize" and paste it.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | /api/auth/login | Log in, get access (8 h) and refresh (7 days) tokens |
+| POST | /api/auth/refresh | New access token |
+| POST | /api/monitoring/start | Start capture + AI detection (FR001) |
+| POST | /api/monitoring/stop | Stop monitoring (FR010) |
+| GET | /api/monitoring/status | Live counters |
+| GET | /api/threats | Latest threats (paginated, filters) |
+| GET | /api/threats/{id} | One threat with its 78 features |
+| GET | /api/stats | Dashboard numbers and charts |
+| GET | /api/blocked-ips | Blocked IPs |
+| DELETE | /api/blocked-ips/{ip} | Unblock an IP |
+| GET | /api/logs | System events |
+| WS | /ws/alerts?token=... | Real-time alerts |
+
+Automatic blocking (FR008): a source IP is blocked in Windows Firewall only for a
+final HIGH/CRITICAL result with at least 90 % confidence. This computer, the router
+and the IPs in `PROTECTED_IPS` (.env) are never blocked. Check it (as administrator):
+
+```bat
+python scripts\firewall_check.py
+```

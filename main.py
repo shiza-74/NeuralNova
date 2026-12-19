@@ -1,37 +1,116 @@
-"""NeuralNova - FastAPI application entry point (MOD-06).
+"""NeuralNova - FastAPI application entry point (MOD-06, SDD 3.6).
 
-Run with:
-    uvicorn main:app --reload
+Run (Command Prompt "Run as administrator", needed for packet capture and IP blocking):
+    uvicorn main:app
 Then open http://localhost:8000/docs
-"""
-from datetime import datetime, timezone
 
-from fastapi import FastAPI
+At start-up the backend connects to MongoDB and loads the AI models in the
+background (10-30 seconds); /api/health shows when everything is ready.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import config
+from modules.database import Database, DatabaseError
+from modules.monitor import AlertHub, MonitoringService
+from routers import auth, monitoring, scans
+from routers.common import ApiError, error_body, limiter, ok
 
-app = FastAPI(
-    title=config.APP_NAME,
-    version=config.APP_VERSION,
-    description="AI-Based Network Intrusion and Cyber Threat Detection System",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=config.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+log = logging.getLogger("neuralnova")
 
 
-@app.get("/api/health")
-def health():
-    """Simple check that the backend is running."""
-    return {
-        "status": "ok",
-        "data": {"app": config.APP_NAME, "version": config.APP_VERSION},
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "error_code": None,
-    }
+def create_app(db: Database | None = None, monitor_factory=None, load_models: bool = True) -> FastAPI:
+    """Build the application. Tests pass their own database and monitoring service."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        database = db or Database()
+        try:
+            database.connect()
+            app.state.db_ready = True
+        except DatabaseError as exc:
+            log.error("%s", exc)
+            app.state.db_ready = False
+        app.state.db = database
+        app.state.alerts = AlertHub()
+        app.state.alerts.bind_loop(asyncio.get_running_loop())
+        app.state.monitor = (monitor_factory or MonitoringService)(database, app.state.alerts)
+        if load_models:
+            app.state.monitor.load_models_in_background()
+        if app.state.db_ready:
+            database.log_event("backend_started", f"{config.APP_NAME} {config.APP_VERSION} started")
+        yield
+        app.state.monitor.stop()
+        if app.state.db_ready:
+            database.log_event("backend_stopped", "Backend stopped")
+        if db is None:
+            database.close()
+
+    app = FastAPI(
+        title=config.APP_NAME,
+        version=config.APP_VERSION,
+        description="AI-Based Network Intrusion and Cyber Threat Detection System",
+        lifespan=lifespan,
+    )
+    app.state.limiter = limiter
+    app.state.db, app.state.db_ready = None, False
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # ---- one JSON format for every error (SDD 3.6) ---------------------------------------
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError):
+        return JSONResponse(error_body(exc.code, str(exc.detail)), exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        code = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(exc.status_code, "HTTP_ERROR")
+        return JSONResponse(error_body(code, str(exc.detail)), exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        first = exc.errors()[0] if exc.errors() else {}
+        where = ".".join(str(p) for p in first.get("loc", []) if p != "body")
+        return JSONResponse(error_body("VALIDATION_ERROR", f"{where}: {first.get('msg', 'invalid input')}"), 422)
+
+    @app.exception_handler(RateLimitExceeded)
+    async def rate_limited(request: Request, exc: RateLimitExceeded):
+        return JSONResponse(error_body("RATE_LIMITED", f"Too many requests ({exc.detail}). Wait a minute."), 429)
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception):
+        log.exception("Unexpected error on %s", request.url.path)
+        return JSONResponse(error_body("INTERNAL_ERROR", "Unexpected server error. See the backend log."), 500)
+
+    @app.get("/api/health", tags=["health"])
+    def health(request: Request):
+        """Simple check that the backend is running (no login needed)."""
+        monitor = getattr(request.app.state, "monitor", None)
+        return ok({"app": config.APP_NAME, "version": config.APP_VERSION,
+                   "database": "connected" if request.app.state.db_ready else "unavailable",
+                   "models": monitor.models_status if monitor else "loading",
+                   "monitoring": monitor.running if monitor else False})
+
+    app.include_router(auth.router)
+    app.include_router(monitoring.router)
+    app.include_router(monitoring.ws_router)
+    app.include_router(scans.router)
+    return app
+
+
+app = create_app()
